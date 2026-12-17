@@ -1,0 +1,34 @@
+KIKI KUAT - cara pasang di GitHub sandy-gunawan (sekali saja, sekitar 10 menit)
+
+Link aplikasi nanti: https://sandy-gunawan.github.io/kiki-kuat/
+
+A. Taruh aplikasi di GitHub Pages (gratis)
+1. Login ke github.com sebagai sandy-gunawan.
+2. Klik + (kanan atas) > New repository. Nama: kiki-kuat. Pilih Public
+   (GitHub Pages gratis hanya untuk repo publik). Klik Create repository.
+3. Ekstrak zip ini dulu. Di halaman repo, klik "uploading an existing file", seret SEMUA file hasil ekstrak
+   (index.html, sw.js, manifest.webmanifest, semua icon-*.png). Klik Commit changes.
+4. Settings > Pages > Build and deployment: Source = Deploy from a branch, Branch = main, folder = / (root). Save.
+5. Tunggu 1-2 menit, lalu buka https://sandy-gunawan.github.io/kiki-kuat/ dan pastikan aplikasinya muncul.
+
+B. Pasang di HP anak
+iPhone: buka link di Safari > tombol Bagikan > Tambah ke Layar Utama > Tambah.
+Android: buka link di Chrome > menu titik tiga > Instal aplikasi / Tambahkan ke layar utama.
+Lalu buka SEKALI dari ikon Kiki Kuat selagi ada internet. Setelah itu bisa dipakai tanpa internet.
+Selalu buka dari ikon (bukan dari link di browser) supaya riwayat tidak terpecah.
+
+C. Pasang versi baru
+Buka repo kiki-kuat > Add file > Upload files > seret file baru (menimpa yang lama) > Commit changes.
+HP mengambil versi baru otomatis saat aplikasi dibuka dengan internet. Riwayat latihan tetap aman.
+
+D. Keamanan
+- Repo hanya berisi aplikasi. Data latihan anak tidak pernah diunggah; tetap di HP anak.
+- Hanya akun sandy-gunawan yang bisa mengubah aplikasi. Jaga password GitHub, jangan tambahkan collaborator.
+- Anak tidak perlu akun, login, atau kode verifikasi apa pun. Cukup buka link dan pasang.
+- PIN Ortu hanya kunci supaya anak tidak mengubah resep tanpa sengaja, bukan pengaman data.
+- Simpan cadangan rutin dari menu Ortu (data hanya ada di HP).
+
+Catatan
+- Laporan ke Ortu lewat tombol Lapor (gambar atau teks WhatsApp).
+- Isi resep dari fisio di menu Ortu (bisa dikunci PIN).
+- Aplikasi ini alat bantu latihan, bukan pengganti fisioterapis atau dokter.
