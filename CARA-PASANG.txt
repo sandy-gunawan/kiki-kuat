@@ -17,9 +17,15 @@ Android: buka link di Chrome > menu titik tiga > Instal aplikasi / Tambahkan ke 
 Lalu buka SEKALI dari ikon Kiki Kuat selagi ada internet. Setelah itu bisa dipakai tanpa internet.
 Selalu buka dari ikon (bukan dari link di browser) supaya riwayat tidak terpecah.
 
-C. Pasang versi baru
-Buka repo kiki-kuat > Add file > Upload files > seret file baru (menimpa yang lama) > Commit changes.
-HP mengambil versi baru otomatis saat aplikasi dibuka dengan internet. Riwayat latihan tetap aman.
+C. Pasang versi baru (data di HP tidak hilang)
+1. Login GitHub sebagai sandy-gunawan (BUKAN akun kantor, kalau akun kantor tombol Add file tidak muncul).
+2. Ekstrak zip versi baru. Buka repo kiki-kuat > Add file > Upload files.
+3. Seret SEMUA file hasil ekstrak (menimpa yang lama) > Commit changes.
+4. Tunggu 1-10 menit. Buka aplikasi di HP anak selagi ada internet.
+   Mulai versi 7, aplikasi memuat versi baru sendiri dan muncul tulisan "versi baru".
+Data latihan, hadiah, dan koleksi tersimpan di HP, bukan di GitHub, jadi tidak ikut terhapus.
+Supaya tetap aman: jangan ganti nama repo atau akun, jangan hapus ikon aplikasi
+(di iPhone, menghapus ikon ikut menghapus datanya), dan simpan cadangan tiap minggu (menu Ortu > Cadangan).
 
 D. Keamanan
 - Repo hanya berisi aplikasi. Data latihan anak tidak pernah diunggah; tetap di HP anak.
