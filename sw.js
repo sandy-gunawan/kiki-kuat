@@ -1,5 +1,5 @@
 // Kiki Kuat offline cache (stale-while-revalidate)
-const CACHE = 'kikikuat-v8';
+const CACHE = 'kikikuat-v12';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 // fetch every file fresh from the server (not from the browser's short-term cache) when a new version installs
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())); });
