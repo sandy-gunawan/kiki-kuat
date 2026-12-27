@@ -749,8 +749,8 @@ p.warn{color:var(--stop);font-weight:800}
 .fp-ic .ic{width:26px;height:26px}
 .fp-hd b{display:block;font-size:19px;font-weight:900;line-height:1.2}
 .fp-hd small{display:block;font-weight:800;font-size:13.5px;opacity:.85}
-.fp-slots{display:flex;gap:8px;margin:12px 0 8px}
-.fp-slot{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;min-height:40px;border-radius:14px;background:rgba(255,255,255,.75);font-weight:900;border:2px dashed #9C8BC0;color:#2E2346}
+.fp-slots{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 8px}
+.fp-slot{flex:1 1 92px;display:flex;align-items:center;justify-content:center;gap:6px;min-height:40px;border-radius:14px;background:rgba(255,255,255,.75);font-weight:900;border:2px dashed #9C8BC0;color:#2E2346}
 .fp-slot .ic{width:18px;height:18px}
 .fp-slot.on{background:#1E8E5A;border:2px solid #1E8E5A;color:#fff}
 :root[data-theme="dark"] .fp-slot{background:rgba(0,0,0,.25);border-color:#8C7BB0;color:var(--ink)}
@@ -863,6 +863,25 @@ p.warn{color:var(--stop);font-weight:800}
 @media (max-width:374px){.player.gd .bubble{min-height:104px}.bubble.ttl{font-size:19px}}
 @media (orientation:landscape) and (max-height:520px){.player.gd .bubble{min-height:0}.bubble.ttl{font-size:17px}}
 @media (orientation:portrait) and (max-height:600px){.player.gd .ring-wrap{display:none}}
+/* merged day: physio + daily in one list */
+.mgrp{margin:16px 4px 8px;font-size:16px;font-weight:900;line-height:1.25;color:var(--ink-2)}
+.sec-h + .mgrp,.prep + .mgrp{margin-top:4px}
+.fpcard .btn-line{margin-top:4px}
+.fpcard .btn-line small{font-weight:800;opacity:.85}
+.gab-sum{list-style:none;margin:10px 0 8px;padding:4px 12px;border-radius:16px;background:var(--surface-2)}
+.gab-sum li{display:grid;grid-template-columns:1fr auto;gap:0 10px;align-items:center;padding:8px 0;font-size:14.5px;line-height:1.3}
+.gab-sum li + li{border-top:1.5px dashed var(--line)}
+.gab-sum b{font-weight:900}
+.gab-sum span{grid-column:1;color:var(--ink-2);font-weight:700}
+.gab-sum i{grid-column:2;grid-row:1 / span 2;font-style:normal;font-weight:900;font-size:16px;white-space:nowrap}
+.rxrow small.rx-both{color:var(--nana);font-weight:900}
+.fp-ok.sm{font-size:14px;font-weight:800}
+.fp-slots.gab .fp-slot{padding:4px 6px;gap:4px;font-size:14px;line-height:1.15;white-space:nowrap}
+.hrow .fisio-tag{color:#fff;font-size:11px;font-weight:900}
+:root[data-theme="dark"] .hrow .fisio-tag{color:#1E1630}
+.over-in > .center svg{overflow:visible}
+@media (max-width:350px){.rxrow{grid-template-columns:auto 48px minmax(0,1fr) auto;gap:6px}.rxrow .thumb{width:48px;height:36px}.rxrow b{overflow-wrap:anywhere}}
+.cta .btn small{white-space:nowrap}
 
 </style>
 </head>
@@ -1912,8 +1931,12 @@ const KEY = 'kikikuat.v1';
 const MUSIC_SET = ['campur', 'ceria', 'santai', 'festival', 'game', 'mati'];
 // wardrobe: ids only (drawings and names are in 03e-look.js)
 const OUT_IDS = ['cakar', 'lari', 'bulan', 'stroberi', 'katak', 'batik', 'lebah', 'festival', 'astro', 'ninja', 'pesta', 'natal'], ACC_IDS = ['pita', 'polos', 'bando', 'ikan', 'bunga', 'katak', 'kacamata', 'antena', 'ikat', 'roti', 'ninja', 'headset', 'mahkota'], FUR_IDS = ['calico', 'oren', 'abu', 'krem', 'sakura', 'mint'];
-const APP_VER = 12;
+const APP_VER = 13;
 const PET_IDS = ['hana', 'mizu', 'hoshi'], PET_T = [0, 3, 12, 30], PET_NAMES = { hana: 'Hana', mizu: 'Mizu', hoshi: 'Hoshi' };
+// used while the saved data is read, so they must stand above load()
+const FP_MODES = { fisio: 1, fone: 1 };
+const GB_MODES = { gabung: 1, gabungr: 1 };  // one session with the physio's part and the daily part (gabungr: the daily part in its light version)
+const FP_MAX = 12, FP_GAP = 3 * 36e5;
 const PZ_MAX = 10;  // the prize wheel has 20 equal boxes; prizes may fill at most 10, the rest is always zonk
 const PZ_IC_OK = ['steak', 'hotdog', 'fries', 'uang', 'bebas', 'pizza', 'burger', 'boba', 'eskrim', 'ayam', 'hadiah', 'nonton'];
 // default prizes (Ortu can change them): chance in parts of 20, lim = times per month (0 = no limit)
@@ -1988,9 +2011,9 @@ function migrate(o) {
   s.sessions = vArr(o.sessions).slice(-2000).map(x => {
     const at = vNum(x.at, 0, TMAX, 0);
     return { id: String(x.id).replace(/[^0-9a-z]/g, '').slice(0, 16) || uid(), at: at, end: vNum(x.end, 0, TMAX, at), dkey: vIsDay(x.dkey) ? x.dkey : dkey(new Date(at)),
-      phase: vOneOf(Number(x.phase), [1, 2, 3, 4], s.phase), mode: vOneOf(x.mode, ['full', 'easy', 'light', 'single', 'fisio', 'fone'], 'full'), min: vNum(x.min, 1, 600, 1),
+      phase: vOneOf(Number(x.phase), [1, 2, 3, 4], s.phase), mode: vOneOf(x.mode, ['full', 'easy', 'light', 'single', 'fisio', 'fone', 'gabung', 'gabungr'], 'full'), min: vNum(x.min, 1, 600, 1), fp: x.fp === 1 ? 1 : 0,
       pain: vOpt(x.pain, 0, 10), xp: vNum(x.xp, 0, 1e5, 0), stop: x.stop === true, partial: x.partial === true, saved: true,
-      items: vArr(x.items).filter(i => ORDER.indexOf(i.id) !== -1).map(i => ({ id: i.id, side: vOneOf(i.side, ['B', 'L', 'R', 'LR'], 'L'),
+      items: vArr(x.items).filter(i => ORDER.indexOf(i.id) !== -1).map(i => ({ id: i.id, f: i.f === 1 ? 1 : 0, side: vOneOf(i.side, ['B', 'L', 'R', 'LR'], 'L'),
         sets: vNum(i.sets, 0, 6, 1), setsDone: vNum(i.setsDone, 0, 6, 0), reps: vNum(i.reps, 0, 30, 0), hold: vNum(i.hold, 0, 120, 0), load: vNum(i.load, 0, 5, 0),
         min: vNum(i.min, 0, 40, 0), diff: vOneOf(i.diff, ['easy', 'ok', 'hard'], null), pain: vOpt(i.pain, 0, 10), shake: vOneOf(i.shake, [0, 1, 2], null), skipped: i.skipped === true, sec: Math.round(vNum(i.sec, 0, 7200, 0)) })) };
   });
@@ -2038,19 +2061,36 @@ function migrate(o) {
       ask: h.ask === true, st: vOneOf(h.st, ['new', 'sent', 'done', 'void'], 'new'), sa: vNum(h.sa, 0, TMAX, 0), da: vNum(h.da, 0, TMAX, 0), note: clean(h.note, 80),
       g: vOneOf(h.g, ['roda', 'kotak', 'gosok'], 'roda'), ws: Math.round(vNum(h.ws, 0, 999, 0)), gt: [3, 5].indexOf(Number(h.gt)) !== -1 ? Number(h.gt) : 0 })).filter(h => h.id && h.p && h.n && h.at);
   }
-  if (isObj(o.fp)) {  // the physio's home programme: only built-in exercises, numbers clamped
+  if (isObj(o.fp)) {  // the physio's home programme: only exercises this app knows (built in, or added by the parent), numbers clamped
     const f = o.fp, seenF = {};
-    s.fp = { on: f.on !== false, per: [1, 2, 3].indexOf(Number(f.per)) !== -1 ? Number(f.per) : 2, at: vNum(f.at, 0, TMAX, Date.now()), by: vStr(f.by, 40).replace(/[<>\u0000-\u001f]/g, '').trim() || 'Fisio',
-      items: vArr(f.items).slice(0, 12).filter(x => { if (typeof x.id !== 'string' || BASE_IDS.indexOf(x.id) === -1 || seenF[x.id]) return false; seenF[x.id] = 1; return true; })
-        .map(x => ({ id: x.id, on: x.on !== false, sets: Math.round(vNum(x.sets, 1, 6, 2)), reps: Math.round(vNum(x.reps, 1, 30, 10)), hold: Math.round(vNum(x.hold, 0, 60, 0)),
-          side: EX[x.id].bi ? 'B' : vOneOf(x.side, ['L', 'LR'], 'L') })) };
+    s.fp = { on: f.on !== false, gab: f.gab === true, per: [1, 2, 3].indexOf(Number(f.per)) !== -1 ? Number(f.per) : 2, at: vNum(f.at, 0, TMAX, Date.now()), by: vStr(f.by, 40).replace(/[<>\u0000-\u001f]/g, '').trim() || 'Fisio',
+      items: vArr(f.items).filter(x => { if (typeof x.id !== 'string' || ORDER.indexOf(x.id) === -1 || EX[x.id].del || seenF[x.id]) return false; seenF[x.id] = 1; return true; }).slice(0, FP_MAX)
+        .map(x => fpClean({ id: x.id, on: x.on !== false, sets: vNum(x.sets, 1, 6, 2), reps: vNum(x.reps, 1, 30, 10), hold: vNum(x.hold, 0, 120, 0), min: vNum(x.min, 1, 40, EX[x.id].d.min || 5), side: x.side })) };
   } else if (vNum(o.ver, 0, 999, 0) && vNum(o.ver, 0, 999, 0) < 9) s.log.unshift({ at: Date.now(), by: 'App', what: 'Program fisio (MedBridge) ditambahkan: 6 gerakan, 2x sehari' });
   s.omi = isObj(o.omi) && vIsDay(o.omi.d) ? { d: o.omi.d, l: Math.round(vNum(o.omi.l, 0, 4, 0)), f: Math.round(vNum(o.omi.f, 0, 99, 0)), it: Math.round(vNum(o.omi.it, 0, 99, 0)), c: Math.round(vNum(o.omi.c, 0, 99, 0)) } : null;
   return s;
 }
+// Saved data is never thrown away: if this version cannot read it, the original text is kept under its own name,
+// and the first version that can read it again brings it back by itself.
+const KEY_SAFE = KEY + '.aman';
 function load() {
-  try { const raw = localStorage.getItem(KEY); if (raw) return migrate(JSON.parse(raw)); } catch (e) { /* ignore */ }
-  return DEF();
+  const get = k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, read = t => { try { return migrate(JSON.parse(t)); } catch (e) { return null; } };
+  const raw = get(KEY), kept = get(KEY_SAFE); let s = raw ? read(raw) : null;
+  if (raw && !s && !kept) { try { localStorage.setItem(KEY_SAFE, raw); } catch (e) { /* storage full */ } }
+  if (kept) {
+    const o = read(kept);
+    if (o) {  // readable again: old data first, then whatever was done in the meantime
+      if (s) {
+        const ids = new Set(o.sessions.map(x => x.id));
+        o.sessions = o.sessions.concat(s.sessions.filter(x => !ids.has(x.id))).sort((a, b) => a.at - b.at);
+        Object.keys(s.checks).forEach(k => { if (!o.checks[k]) o.checks[k] = s.checks[k]; });
+        o.measures = o.measures.concat(s.measures.filter(m => !o.measures.some(x => x.at === m.at))).sort((a, b) => a.at - b.at); o.xp += s.xp;
+      }
+      s = o;
+      try { localStorage.setItem(KEY, JSON.stringify(s)); localStorage.removeItem(KEY_SAFE); } catch (e) { /* try again next time */ }
+    } else if (s) regCustom(s.custom);
+  }
+  return s || DEF();
 }
 let S = load();
 let saveFail = false;
@@ -2062,16 +2102,53 @@ function save() {
 /* ---------- derived data ---------- */
 function activeIds() { return ORDER.filter(id => S.rx[id] && S.rx[id].on); }
 /* ---------- the physio's home programme (MedBridge, Dec 2026): own list, own dose, done N times a day ---------- */
-const FP_MODES = { fisio: 1, fone: 1 };
 function fpDefaults() {
-  return { on: true, per: 2, at: Date.now(), by: 'Fisio (MedBridge)', items: [
+  return { on: true, gab: false, per: 2, at: Date.now(), by: 'Fisio (MedBridge)', items: [
     { id: 'pump', on: true, sets: 2, reps: 10, hold: 0, side: 'B' }, { id: 'qsup', on: true, sets: 2, reps: 10, hold: 5, side: 'L' },
     { id: 'slr', on: true, sets: 2, reps: 10, hold: 0, side: 'L' }, { id: 'hset', on: true, sets: 3, reps: 10, hold: 7, side: 'B' },
     { id: 'clam', on: true, sets: 2, reps: 10, hold: 0, side: 'L' }, { id: 'hipabd', on: true, sets: 3, reps: 10, hold: 0, side: 'L' }] };
 }
 function fpItem(id) { return (S.fp && S.fp.items.find(x => x.id === id)) || null; }
 function fpIds() { return S.fp && S.fp.on ? S.fp.items.filter(x => x.on && EX[x.id] && S.rx[x.id]).map(x => x.id) : []; }
-function fpDone(k) { return sessionsOn(k || dkey()).filter(s => s.mode === 'fisio' && !s.partial).length; }
+// one line of the programme with only the numbers its kind of exercise needs
+function fpClean(x) {
+  const e = EX[x.id], o = { id: x.id, on: x.on !== false, sets: clamp(Math.round(Number(x.sets) || 1), 1, 6), reps: clamp(Math.round(Number(x.reps) || 10), 1, 30), hold: clamp(Math.round(Number(x.hold) || 0), e.type === 'hold' ? 5 : 0, 120), side: e.bi ? 'B' : (x.side === 'LR' ? 'LR' : 'L') };
+  if (e.type === 'time') o.min = clamp(Math.round(Number(x.min) || 5), 1, 40);
+  return o;
+}
+// does this exercise run on the physio's numbers in this kind of session?
+function usesFp(id, mode) { const f = fpItem(id); return !!f && (!!FP_MODES[mode] || (!!GB_MODES[mode] && S.fp.on && f.on)); }
+// a session that finished one round of the programme: the whole programme in one go, or (fp = 1) the last missing exercise of that round
+function fpHit(s) { return (s.mode === 'fisio' && !s.partial) || s.fp === 1; }
+function fpDone(k) { return sessionsOn(k || dkey()).filter(fpHit).length; }
+// exercises of the current round that are done (skipped ones count only for the session that is being closed)
+function fpDid(k, cur) {
+  const ss = sessionsOn(k), did = new Set(); let last = -1;
+  ss.forEach((x, i) => { if (x !== cur && fpHit(x)) last = i; });
+  ss.slice(last + 1).forEach(x => x.items.forEach(i => { if ((FP_MODES[x.mode] || i.f === 1) && (!i.skipped || x === cur)) did.add(i.id); }));
+  return did;
+}
+function fpLeftIds() {
+  const ids = fpIds(); if (!ids.length || fpDone() >= S.fp.per) return [];
+  const did = fpDid(dkey()), left = ids.filter(id => !did.has(id));
+  return left.length ? left : ids;
+}
+function fpClose(s) {
+  if (fpHit(s) || fpDone(s.dkey) >= S.fp.per) return;
+  const ids = fpIds(), did = fpDid(s.dkey, s);
+  if (ids.length && ids.every(id => did.has(id)) && s.items.some(i => (FP_MODES[s.mode] || i.f === 1) && !i.skipped)) s.fp = 1;
+}
+/* ---------- merged day: the physio's exercises and the daily mission as one list with one start button ---------- */
+function gabOn() { return !!(S.fp && S.fp.gab) && fpIds().length > 0; }
+// what belongs to this day and what is still to do. Order: warm-up, physio, daily. An exercise that is in both lists is done once, on the physio's numbers.
+function gabPlan(full) {
+  const F = fpIds(), act = activeIds(), rest = !isTrainDay() && !full, done = doneToday(), warm = id => EX[id].pos === 'warm';
+  const D = act.filter(id => F.indexOf(id) === -1 && (!rest || EX[id].light)), dl = D.filter(id => !done.has(id)), fl = fpLeftIds();
+  // right after a finished physio round the next one waits a few hours: first the daily part
+  const last = sessionsOn(dkey()).filter(fpHit).reduce((m, s) => Math.max(m, s.end || s.at), 0), wait = fl.length > 0 && dl.length > 0 && Date.now() - last < FP_GAP;
+  const nf = wait ? [] : fl;
+  return { F: F, W: D.filter(warm), D: D.filter(id => !warm(id)), fl: fl, dl: dl, rest: rest, wait: wait, left: fl.length + dl.length, nf: nf, next: dl.filter(warm).concat(nf, dl.filter(id => !warm(id))) };
+}
 function isTrainDay(d) { return S.days.indexOf((d || new Date()).getDay()) !== -1; }
 function sessionsOn(k) { return S.sessions.filter(s => s.dkey === k); }
 function doneToday() {
@@ -2125,11 +2202,11 @@ function estMinutes(ids, mode) {
 }
 function effRx(id, mode) {
   const r = Object.assign({}, S.rx[id]);
-  if (mode === 'easy') {
+  if (usesFp(id, mode)) { const f = fpItem(id); r.sets = f.sets; r.reps = f.reps; r.hold = f.hold; r.side = f.side; r.load = 0; if (f.min) r.min = f.min; return r; }
+  if (mode === 'easy' || mode === 'gabungr') {
     if (EX[id].type === 'time') r.min = Math.max(2, Math.round(r.min * 0.7));
     else { r.sets = Math.max(1, r.sets - 1); r.load = 0; }
   }
-  if (FP_MODES[mode]) { const f = fpItem(id); if (f) { r.sets = f.sets; r.reps = f.reps; r.hold = f.hold; r.side = f.side; r.load = 0; } }
   return r;
 }
 function addLog(by, what) {
@@ -5717,7 +5794,7 @@ function startSession(ids, mode) {
   if (!ids || !ids.length) { toast('Belum ada gerakan. Minta Ortu atur resep dulu'); return; }
   audioUnlock(); Vox.load(); bgReset(); PL.bgLast = 0;
   PL.session = { id: uid(), at: Date.now(), dkey: dkey(), phase: S.phase, mode: mode, items: [], stop: false };
-  PL.queue = ids.slice(); PL.on = true; PL.stopped = false; PL.face = ''; PL.pre = ''; PL.lv0 = level(S.xp).n;
+  PL.queue = ids.slice(); PL.on = true; PL.mid = false; PL.both = false; PL.stopped = false; PL.face = ''; PL.pre = ''; PL.lv0 = level(S.xp).n;
   closeSheet(true);
   buildPlayer();
   $('#player').hidden = false; document.body.classList.add('noscroll');
@@ -5732,7 +5809,7 @@ function loadEx(i) {
   Vox.drop(/^(g_|x_|v_)/); Vox.need([].concat(CUE['x_' + id] || [], 'g_' + id, CUE[EX[id].vo[0]] || [], CUE[EX[id].vo[1]] || [], i ? CUE.next : CUE.ganbatte));
   if (S.settings.music !== 'mati' && (S.settings.music === 'campur' || !Music.on)) Music.start(S.settings.music);
   $('#plName').textContent = EX[id].n;
-  $('#plCount').textContent = (PL.session.mode === 'fisio' ? 'Program fisio · ' : '') + 'Gerakan ' + (i + 1) + ' dari ' + PL.queue.length;
+  $('#plCount').textContent = (PL.session.mode === 'fisio' ? 'Program fisio · ' : (GB_MODES[PL.session.mode] ? (usesFp(id, PL.session.mode) ? 'Dari fisio · ' : 'Harian · ') : '')) + 'Gerakan ' + (i + 1) + ' dari ' + PL.queue.length;
   plStage(id, r, PL.steps[0] ? PL.steps[0].side : 'L');
   $('#plSvg').setAttribute('aria-label', 'Contoh gerakan ' + EX[id].n + ', dari samping dan ' + VIEW_N[viewOf(id).k]);
   hideOver(); setPauseBtn();
@@ -5930,6 +6007,7 @@ function plPause() {
 }
 function plResume() {
   if (!PL.on || !PL.paused) return;
+  if (PL.mid) { midGo(false); return; }  // the exercise before this pause is already saved
   PL.stepStart = performance.now() - PL.pauseEl / SPEED * 1000;
   if (PL.pauseAt) { PL.pausedMs += performance.now() - PL.pauseAt; PL.pauseAt = 0; }
   PL.paused = false; setPauseBtn();
@@ -5948,7 +6026,7 @@ function exerciseDone(skipped) {
   const id = PL.ex.id, r = PL.ex.r, e = EX[id];
   PL.exSec = exSecNow();
   if (skipped) {
-    PL.session.items.push({ id: id, side: r.side, sets: r.sets || 1, setsDone: setsDoneNow(), reps: r.reps || 0, hold: r.hold || 0, load: r.load || 0, min: r.min || 0, skipped: true, sec: PL.exSec || 0 });
+    PL.session.items.push({ id: id, f: fpFlag(id), side: r.side, sets: r.sets || 1, setsDone: setsDoneNow(), reps: r.reps || 0, hold: r.hold || 0, load: r.load || 0, min: r.min || 0, skipped: true, sec: PL.exSec || 0 });
     PL.pre = 'skip'; afterExercise(); return;
   }
   PL.paused = true; Music.mix('calm', 0);
@@ -5974,16 +6052,33 @@ function fbSelect(b) {
 function fbNext() {
   hush();
   const id = PL.ex.id, r = PL.ex.r, fb = PL.fb;
-  PL.session.items.push({ id: id, side: r.side, sets: r.sets || 1, setsDone: r.sets || 1, reps: r.reps || 0, hold: r.hold || 0, load: r.load || 0, min: r.min || 0,
+  PL.session.items.push({ id: id, f: fpFlag(id), side: r.side, sets: r.sets || 1, setsDone: r.sets || 1, reps: r.reps || 0, hold: r.hold || 0, load: r.load || 0, min: r.min || 0,
     diff: fb.diff, pain: fb.pain, shake: fb.shake == null ? null : fb.shake, skipped: false, sec: PL.exSec || 0 });
-  progressRule(id, fb);
+  if (!fpFlag(id)) progressRule(id, fb);  // the physio's numbers are only changed by the physio (through Ortu)
   save();
   if (fb.pain > S.pain.y) { stopFlow(fb.pain); return; }
   afterExercise();
 }
+function fpFlag(id) { return usesFp(id, PL.session.mode) ? 1 : 0; }
 function afterExercise() {
-  if (PL.qi + 1 < PL.queue.length) loadEx(PL.qi + 1);
-  else sessionDone();
+  const nx = PL.queue[PL.qi + 1];
+  if (!nx) sessionDone();
+  else if (GB_MODES[PL.session.mode] && fpFlag(PL.ex.id) && !fpFlag(nx)) midPoint();
+  else loadEx(PL.qi + 1);
+}
+// halfway stop of a merged session: the physio's part is finished and counted, the daily part may follow now or later today
+function midPoint() {
+  const left = PL.queue.slice(PL.qi + 1), brief = S.settings.voice === 'singkat', k = cue('half', { who: brief ? 'nana' : 'kiki' });
+  PL.paused = true; PL.mid = true; PL.pauseAt = 0; Music.mix('calm', 0); Sfx.fanfare();
+  setTimeout(() => { if (PL.on && PL.mid) say(brief ? [k] : [k, 'r'], 'Setengah jalan. Istirahat dulu, jangan lupa minum ya'); }, 900);
+  showOver('<div class="center">' + miniCat('kiki', 'cheer', 96) + '</div><h2 class="big-stk">Bagian fisio beres!</h2>' +
+    '<p class="center lead">Minum dulu. Sisa ' + left.length + ' gerakan harian, sekitar ' + estMinutes(left, PL.session.mode) + ' menit.</p>' +
+    '<div class="stack" style="margin-top:18px"><button type="button" class="btn btn-main btn-block" data-act="pl-mid" data-v="go">' + ic('play') + 'Lanjut sekarang</button><button type="button" class="btn btn-line btn-block" data-act="pl-mid" data-v="later">Nanti saja, simpan dulu</button></div>');
+}
+function midGo(later) {
+  if (!PL.on || !PL.mid) return;
+  PL.mid = false; hush(); hideOver();
+  if (later) sessionDone(); else loadEx(PL.qi + 1);
 }
 function stopFlow(p) {
   PL.session.stop = true; PL.paused = true; Music.stop(); Sfx.stopPurr(); Sfx.bad(); setTimeout(() => { if (PL.on) say(['stop'], 'Stop dulu ya. Aman nomor satu.'); }, 500);
@@ -5999,7 +6094,7 @@ function painPrompt() {
     '<div class="btn-row"><button type="button" class="btn btn-line" data-act="pl-resume">Ternyata nggak apa-apa</button></div>');
 }
 function painPicked(v) {
-  if (v > S.pain.y) { PL.session.items.push({ id: PL.ex.id, side: PL.ex.r.side, sets: PL.ex.r.sets || 1, setsDone: setsDoneNow(), pain: v, skipped: true }); save(); stopFlow(v); return; }
+  if (v > S.pain.y) { PL.session.items.push({ id: PL.ex.id, f: fpFlag(PL.ex.id), side: PL.ex.r.side, sets: PL.ex.r.sets || 1, setsDone: setsDoneNow(), pain: v, skipped: true }); save(); stopFlow(v); return; }
   if (v > S.pain.g) {
     say(['pelan'], 'Pelan-pelan saja ya');
     showOver('<div class="center">' + miniCat('kiki', 'meh', 84) + '</div><h2 class="big-stk">Pelan-pelan</h2><p class="center lead">Sakit ' + v + ' masih boleh, asal besok pagi balik normal.</p>' +
@@ -6057,10 +6152,13 @@ function finalizeSession(partial) {
   s.end = Date.now(); s.min = Math.max(1, Math.round((s.end - s.at) / 60000)); s.partial = !!partial;
   const pains = s.items.map(i => i.pain).filter(v => v != null);
   s.pain = pains.length ? Math.max.apply(null, pains) : null;
-  s.xp = sessionXP(s.items);
+  // a merged session finished to the end is two workouts in one, so it earns the reward of two
+  PL.both = !partial && !!GB_MODES[s.mode] && PL.qi + 1 >= PL.queue.length && [1, 0].every(f => s.items.some(i => i.f === f && !i.skipped && EX[i.id].pos !== 'warm'));
+  s.xp = sessionXP(s.items) + (PL.both ? 50 : 0);
   if (!s.items.length) return null;
   s.saved = true;
   S.sessions.push(s); S.xp += s.xp;
+  if (FP_MODES[s.mode] || GB_MODES[s.mode]) fpClose(s);
   save();
   return s;
 }
@@ -6073,13 +6171,13 @@ function sessionDone() {
   setTimeout(() => { if (PL.on) say([fk].concat(more), fin); }, 1850); setTimeout(() => { if (PL.on) Sfx.cheer(4); }, 1300);
   const nb = checkBadges();
   confetti();
-  const st = streak();
-  if (s) { S.caps = Math.min(99, S.caps + 1); petGain(1); save(); }
+  const st = streak(), n2 = PL.both ? 2 : 1;
+  if (s) { S.caps = Math.min(99, S.caps + n2); petGain(n2); save(); }
   const gotTok = s ? wheelTick() : 0;
   let h = '<div class="stage" id="dance" style="max-width:360px;margin:0 auto">' + danceFrame(0) + '</div>';
   h += '<h2 class="big-stk' + (fin.length > 22 ? ' sm' : '') + '">' + esc(fin) + '</h2>';
   h += '<p class="center lead">' + (s ? s.items.filter(i => !i.skipped).length + ' gerakan, ' + s.min + ' menit. Kiki makin kuat nya~' : 'Latihan selesai.') + '</p>';
-  h += '<div class="reward"><span class="chip">' + ic('star') + '+' + (s ? s.xp : 0) + ' poin</span><span class="chip">' + ic('paw') + st + ' hari beruntun</span>' + (s ? '<span class="chip">' + capIcon() + '+1 kapsul</span>' : '') + (s && S.pet ? '<span class="chip">' + ic('bolt') + '+1 ' + esc(S.pet.n) + '</span>' : '') + (gotTok ? '<span class="chip">' + ic('star') + '+1 kesempatan undian</span>' : '') + '</div>';
+  h += '<div class="reward"><span class="chip">' + ic('star') + '+' + (s ? s.xp : 0) + ' poin</span><span class="chip">' + ic('paw') + st + ' hari beruntun</span>' + (s ? '<span class="chip">' + capIcon() + '+' + n2 + ' kapsul</span>' : '') + (s && S.pet ? '<span class="chip">' + ic('bolt') + '+' + n2 + ' ' + esc(S.pet.n) + '</span>' : '') + (gotTok ? '<span class="chip">' + ic('star') + '+1 kesempatan undian</span>' : '') + '</div>';
   if (up) h += '<div class="lvup"><b>Naik ke level ' + lv.n + '!</b><span>' + esc(lv.title) + '</span>' + (got.length ? '<div class="lvitems">' + got.slice(0, 4).map(a => '<i>' + wdThumb(a[0], a[1]) + esc(LOOK_SET[a[0]][a[1]].n) + '</i>').join('') + '</div><button type="button" class="btn btn-main" data-act="pl-lemari" data-v="' + got[0][0] + '">' + ic('star') + 'Coba sekarang</button>' : '') + '</div>';
   if (nb.length) h += '<p class="center lead">Stiker baru!</p><div class="badges" style="max-width:320px;margin:8px auto">' + nb.map(b => '<div class="bdg"><span class="stk">' + ic(b.ic) + '</span>' + esc(b.n) + '</div>').join('') + '</div>';
   h += '<div class="stack"><button type="button" class="btn btn-main btn-block" data-act="wa-session">' + ic('chat') + 'Kirim ke Ortu</button>' + (s ? '<button type="button" class="btn btn-soft btn-block" data-act="pl-gacha">' + capIcon() + 'Buka kapsul gacha</button>' : '') + (ptReady() ? '<button type="button" class="btn btn-soft btn-block" data-act="pl-pet">' + ic('egg') + esc(S.pet.n) + (S.pet.st === 0 ? ' mau menetas!' : ' mau berubah!') + '</button>' : '') +
@@ -6181,10 +6279,10 @@ function doseList(id, r) {
   return c;
 }
 function doseChips(id, r) { return '<i class="m">' + esc(musText(id)) + '</i>' + doseList(id, r).map(x => '<i' + (x[1] ? ' class="k"' : '') + '>' + esc(x[0]) + '</i>').join(''); }
-function missionRow(id, i, isDone) {
-  return '<li><button type="button" class="mrow' + (isDone ? ' done' : '') + '" data-act="ex-info" data-id="' + id + '">' +
+function missionRow(id, i, isDone, fp) {
+  return '<li><button type="button" class="mrow' + (isDone ? ' done' : '') + '" data-act="ex-info"' + (fp ? ' data-ctx="fp"' : '') + ' data-id="' + id + '">' +
     '<span class="num" aria-hidden="true">' + (i + 1) + '</span><span class="thumb">' + thumbSVG(id).replace('role="img"', 'aria-hidden="true"') + '</span>' +
-    '<span class="mtxt"><b>' + esc(EX[id].n) + (EX[id].custom ? ' <span class="fisio-tag">Fisio</span>' : '') + (isDone ? '<span class="sr"> (sudah)</span>' : '') + '</b><span class="dose">' + doseChips(id) + '</span></span>' +
+    '<span class="mtxt"><b>' + esc(EX[id].n) + (EX[id].custom || fp ? ' <span class="fisio-tag">Fisio</span>' : '') + (isDone ? '<span class="sr"> (sudah)</span>' : '') + '</b><span class="dose">' + doseChips(id, fp ? effRx(id, 'fisio') : null) + '</span></span>' +
     '<span class="mstate">' + ic(isDone ? 'check' : 'chevR') + '</span></button></li>';
 }
 function meterHTML(sc) {
@@ -6214,23 +6312,24 @@ function installHint() {
 function renderHome() {
   const tk = wheelTick(); if (tk) setTimeout(() => toast('Hore! Dapat ' + tk + ' kesempatan Undian Hadiah'), 700);
   const el = $('#v-home'), chk = S.checks[dkey()], light = classify(chk);
-  const ids = activeIds(), rest = !isTrainDay(), done = doneToday();
+  const ids = activeIds(), rest = !isTrainDay(), done = doneToday(), G = gabOn() ? gabPlan() : null;
   const list = rest ? ids.filter(id => EX[id].light) : ids;
-  const allDone = list.length > 0 && list.every(id => done.has(id));
+  const allDone = G ? !G.left : list.length > 0 && list.every(id => done.has(id));
   const mood = light === 'red' ? 'ouch' : (light === 'yellow' ? 'meh' : (allDone ? 'cheer' : (rest ? 'sleep' : 'determined')));
   const sc = heroScore(), lv = level(S.xp);
   const say = light === 'red' ? pick(PHR.ouch) : (light === 'yellow' ? pick(PHR.meh) : (allDone ? 'Misi hari ini beres! Sugoi nya~' : (rest ? pick(PHR.rested) : pick(PHR.greet))));
-  const mode = light === 'yellow' ? 'easy' : (rest ? 'light' : 'full');
+  const mode = light === 'yellow' ? 'easy' : (rest ? 'light' : 'full'), gm = !G ? '' : (!G.dl.length ? 'fisio' : (!G.nf.length ? mode : (light === 'yellow' ? 'gabungr' : 'gabung')));
   let h = '<h1 class="sr">Hari ini</h1>' + installHint();
   h += '<section class="hero" aria-label="Kiki dan Nana">' + seasonHeroFX() + heroSVG(sc, mood) +
     '<p class="say">Halo' + (S.profile.name ? ', ' + esc(S.profile.name) : '') + '! ' + esc(say) + '</p>' + meterHTML(sc) +
     '<div class="hero-stats"><span class="hstat">' + ic('paw') + streak() + ' hari beruntun</span><div class="xp"><small>Level ' + lv.n + ': ' + esc(lv.title) + '</small><div class="bar"><i style="width:' + lv.pct + '%"></i></div></div></div></section>';
   h += chk ? verdictHTML(light, chk) : checkPanel();
-  h += fpCardHTML() + funRowHTML() + wheelCardHTML() + petCardHTML();
+  h += (G ? gabCardHTML(G, light) : fpCardHTML()) + funRowHTML() + wheelCardHTML() + petCardHTML();
   if (light === 'red') h += '<div class="warnnote">Tanda bahaya: lutut terkunci, terasa copot, bengkak merah panas, atau sakit berdenyut saat istirahat atau malam. Hubungi dokter atau fisio.</div>';
   h += '<button type="button" class="phase-line" data-act="phase-info"><span class="segs" aria-hidden="true">' + [1, 2, 3, 4].map(p => '<i class="' + (p === S.phase ? 'now' : (p > S.phase ? '' : 'on')) + '"></i>').join('') + '</span><span><b>Fase ' + S.phase + ' dari 4</b><br><span class="muted small">' + esc(PH[S.phase].long) + '</span></span>' + ic('chevR') + '</button>';
-  const sug = Object.keys(S.sugg).filter(k => S.sugg[k] && S.rx[k] && S.rx[k].on).length;
+  const sug = pendingSugg().length;
   if (sug) h += '<button type="button" class="flag" data-act="ortu">' + ic('star') + '<span>' + sug + ' gerakan siap naik level. Minta Ortu cek.</span></button>';
+  if (G) { el.innerHTML = h + gabListHTML(G, gm, light, allDone, done); return; }
   h += '<div class="sec-h"><h2>' + (rest ? 'Hari santai' : 'Misi hari ini') + '</h2><span class="meta">' + list.length + ' gerakan<br>sekitar ' + estMinutes(list, mode) + ' menit</span></div>';
   if (rest) h += '<p class="muted small" style="margin:-4px 0 10px">Jadwal latihan berat: ' + S.days.map(d => HARI_L[d]).join(', ') + '. Hari ini cukup yang ringan.</p>';
   if (list.length && !allDone && toolsText(list)) h += '<p class="prep"><b>Siapkan:</b> ' + esc(toolsText(list)) + '</p>';
@@ -6276,7 +6375,7 @@ function saveCheck() {
   if (mode && !$('#sheetWrap').hidden) {
     if (light === 'red') { openSheet(sheetBar('Hasil cek pagi') + verdictHTML(light, S.checks[dkey()], true) + '<div class="btn-row"><button type="button" class="btn btn-main" data-act="wa-ouch">' + ic('chat') + 'Kabari Ortu</button><button type="button" class="btn btn-line" data-act="close-sheet">Tutup</button></div>'); renderHome(); return; }
     UI.afterCheck = null; closeSheet(true); renderHome();
-    if (String(mode).indexOf('one:') === 0) startSession([mode.slice(4)], light === 'yellow' ? 'easy' : 'single'); else if (String(mode).indexOf('fone:') === 0) startSession([mode.slice(5)], 'fone'); else if (mode === 'fisio') startFp(); else startFromHome(mode);
+    if (String(mode).indexOf('one:') === 0) startSession([mode.slice(4)], light === 'yellow' ? 'easy' : 'single'); else if (String(mode).indexOf('fone:') === 0) startSession([mode.slice(5)], 'fone'); else if (String(mode).indexOf('gab:') === 0) startGab(mode.slice(4)); else if (mode === 'fisio') startFp(); else startFromHome(mode);
     return;
   }
   renderHome(); toast(light === 'green' ? 'Tersimpan. Aman nya~' : 'Tersimpan.');
@@ -6442,7 +6541,7 @@ function histPanel() {
 function openSession(id) {
   const s = S.sessions.find(x => x.id === id); if (!s) return;
   const d = new Date(s.at);
-  let h = sheetBar(HARI_L[d.getDay()] + ', ' + fmtD(d)) + '<p class="lead">' + (s.min || 1) + ' menit, fase ' + s.phase + (s.mode === 'easy' ? ', versi ringan' : '') + '</p><ul class="hist">';
+  let h = sheetBar(HARI_L[d.getDay()] + ', ' + fmtD(d)) + '<p class="lead">' + (s.min || 1) + ' menit, fase ' + s.phase + (s.mode === 'easy' ? ', versi ringan' : '') + (GB_MODES[s.mode] ? ', fisio + harian' + (s.mode === 'gabungr' ? ' versi ringan' : '') : (FP_MODES[s.mode] ? ', program fisio' : '')) + '</p><ul class="hist">';
   s.items.forEach(it => {
     const e = EX[it.id]; if (!e) return;
     const bits = [];
@@ -6450,7 +6549,7 @@ function openSession(id) {
     if (it.diff) bits.push({ easy: 'gampang', ok: 'pas', hard: 'berat' }[it.diff]);
     if (it.pain != null) bits.push('sakit ' + it.pain);
     if (it.shake != null) bits.push(['tidak gemetar', 'gemetar dikit', 'gemetar banyak'][it.shake]);
-    h += '<li><div class="hrow"><span class="hdot ' + painCls(it.pain) + '" aria-hidden="true"></span><span><b>' + esc(e.n) + '</b><span>' + bits.join(', ') + '</span></span></div></li>';
+    h += '<li><div class="hrow"><span class="hdot ' + painCls(it.pain) + '" aria-hidden="true"></span><span><b>' + esc(e.n) + (GB_MODES[s.mode] && it.f ? ' <span class="fisio-tag">Fisio</span>' : '') + '</b><span>' + bits.join(', ') + '</span></span></div></li>';
   });
   openSheet(h + '</ul>');
 }
@@ -6617,6 +6716,49 @@ function startFp() {
   if (classify(c) === 'red') { toast('Hari ini istirahat dulu ya. Kabari fisio'); return; }
   startSession(ids, 'fisio');
 }
+/* ---------- merged day on the home screen: one card with the state, one list, one start button ---------- */
+function gabCardHTML(G, light) {
+  const per = S.fp.per, n = fpDone(), LB = fpSlots(per), day = G.W.length + G.D.length, all = !G.left;
+  const slot = (l, on) => '<span class="fp-slot' + (on ? ' on' : '') + '">' + (on ? ic('check') : '') + esc(l) + '<span class="sr">' + (on ? ' sudah' : ' belum') + '</span></span>';
+  let h = '<section class="fpcard' + (all ? ' done' : '') + '" aria-label="Fisio dan latihan harian jadi satu"><div class="fp-hd"><span class="fp-ic" aria-hidden="true">' + ic('target') + '</span><span><b>Fisio + latihan harian</b><small>' + G.F.length + ' gerakan fisio' + (per > 1 ? ' (' + per + 'x sehari)' : '') + (day ? ' + ' + day + (G.rest ? ' gerakan ringan' : ' gerakan harian') : '') + '</small></span></div>';
+  h += '<div class="fp-slots gab">' + LB.map((l, i) => slot(per > 1 ? 'Fisio ' + l.toLowerCase() : 'Fisio', i < n)).join('') + (day ? slot('Harian', !G.dl.length) : '') + '</div>';
+  if (light === 'red') h += '<p class="fp-ok">Hari ini istirahat dulu. Kabari fisio, ya.</p>';
+  else if (all) h += '<p class="fp-ok">' + ic('star') + 'Semua latihan hari ini beres! Sugoi!</p>';
+  else if (G.wait) h += '<p class="fp-ok sm">Fisio ' + (LB[n] || '').toLowerCase() + ' nanti saja. Sekarang tinggal yang harian.</p>';
+  else if (G.fl.length && G.dl.length) h += '<button type="button" class="btn btn-line btn-block" data-act="gab-start" data-v="fp">' + ic('play') + 'Fisio saja dulu <small>' + estMinutes(G.fl, 'fisio') + ' menit</small></button>';
+  return h + '</section>';
+}
+function gabListHTML(G, gm, light, allDone, done) {
+  const n = G.next.length, tot = G.F.length + G.W.length + G.D.length, more = G.rest && gabPlan(true).dl.length > G.dl.length;
+  let h = '<div class="sec-h"><h2>' + (G.rest ? 'Hari santai' : 'Misi hari ini') + '</h2><span class="meta">' + (allDone ? tot + ' gerakan<br>beres semua' : n + ' gerakan<br>sekitar ' + estMinutes(G.next, gm) + ' menit') + '</span></div>', k = 0;
+  if (G.rest) h += '<p class="muted small" style="margin:-4px 0 10px">Jadwal latihan berat: ' + S.days.map(d => HARI_L[d]).join(', ') + '. Hari ini gerakan fisio dan yang ringan saja.</p>';
+  const tools = n ? toolsText(G.next, id => effRx(id, gm)) : '';
+  if (tools) h += '<p class="prep"><b>Siapkan:</b> ' + esc(tools) + '</p>';
+  const grp = (t, ids, fp) => {
+    if (!ids.length) return '';
+    const a = k; k += ids.length;
+    return '<h3 class="mgrp">' + t + '</h3><ol class="mission" start="' + (a + 1) + '">' + ids.map((id, i) => missionRow(id, a + i, fp ? G.fl.indexOf(id) === -1 : done.has(id), fp)).join('') + '</ol>';
+  };
+  h += grp('Pemanasan', G.W) + grp('Dari fisio' + (S.fp.per > 1 ? ', ' + S.fp.per + 'x sehari' : ''), G.F, true) + grp(G.rest ? 'Latihan ringan' : 'Latihan harian', G.D);
+  if (more) h += '<p class="center"><button type="button" class="link" data-act="gab-start" data-v="full">Tetap latihan penuh hari ini</button></p>';
+  if (light === 'red') return h + '<div class="cta"><button type="button" class="btn btn-main" data-act="wa-ouch">' + ic('chat') + 'Kabari Ortu</button></div>';
+  if (allDone) return h + '<div class="cta"><button type="button" class="btn btn-main" data-act="nav" data-v="lapor">' + ic('send') + 'Lapor ke Ortu</button></div>';
+  const cut = (G.nf.length > 0 && G.nf.length < G.F.length) || (G.dl.length > 0 && G.dl.length < G.W.length + G.D.length);  // something of this list was already done
+  const lab = !G.dl.length ? (cut ? 'Lanjut' : 'Mulai') + ' fisio' + (S.fp.per > 1 ? ' ' + fpSlots(S.fp.per)[Math.min(fpDone(), S.fp.per - 1)].toLowerCase() : '') : (light === 'yellow' ? (cut ? 'Lanjut' : 'Mulai') + ' versi ringan' : (!G.nf.length ? (cut || fpDone() ? 'Lanjut' : 'Mulai') + ' harian' : (cut ? 'Lanjut misi' : 'Mulai semua')));
+  return h + '<div class="cta"><button type="button" class="btn btn-main" data-act="gab-start" data-v="all">' + ic('play') + lab + ' <small>' + estMinutes(G.next, gm) + ' menit</small></button></div>';
+}
+// v: all (what is left today), fp (only the physio's part), full (the full daily part on a rest day)
+function startGab(v) {
+  const c = S.checks[dkey()];
+  if (!c) { openCheckSheet('gab:' + v); return; }
+  const light = classify(c), y = light === 'yellow';
+  if (light === 'red') { toast('Hari ini istirahat dulu ya. Kabari fisio'); return; }
+  const G = gabPlan(v === 'full'), day = G.dl.length;
+  if (!G.left) { toast('Latihan hari ini sudah beres semua'); renderHome(); return; }
+  if (G.fl.length && (v === 'fp' || !day)) startSession(G.fl, 'fisio');
+  else if (!G.nf.length) startSession(G.next, y ? 'easy' : (G.rest ? 'light' : 'full'));
+  else startSession(G.next, y ? 'gabungr' : 'gabung');
+}
 // "Dengar cara": play the spoken guide for one exercise
 function hearGuide(id) {
   const e = EX[id]; if (!e) return;
@@ -6695,7 +6837,7 @@ function segRow(act, label, opts, cur) {
   return '<div class="field"><span class="lab" id="' + lid + '">' + label + '</span><div class="seg" role="group" aria-labelledby="' + lid + '">' +
     opts.map(o => '<button type="button" data-act="' + act + '" data-v="' + o[0] + '" aria-pressed="' + (String(cur) === String(o[0])) + '">' + o[1] + '</button>').join('') + '</div></div>';
 }
-function pendingSugg() { return Object.keys(S.sugg).filter(k => S.sugg[k] && S.rx[k] && S.rx[k].on); }
+function pendingSugg() { const F = gabOn() ? fpIds() : []; return Object.keys(S.sugg).filter(k => S.sugg[k] && S.rx[k] && S.rx[k].on && F.indexOf(k) === -1); }  // merged day: the physio's numbers win, so no advice for those
 function fmtv(v) { return String(v).replace('.', ','); }
 function renderOrtu(open) {
   const sug = pendingSugg();
@@ -6743,9 +6885,9 @@ function sugHTML(keys) {
 const RXF = [['all', 'Semua'], ['on', 'Dipakai'], ['warm', 'Pemanasan'], ['lie', 'Tidur'], ['sit', 'Duduk'], ['stand', 'Berdiri']];
 const RXF_POS = { warm: ['warm'], lie: ['back', 'front', 'side'], sit: ['sit'], stand: ['stand'] };
 function rxRowHTML(id) {
-  const r = S.rx[id], e = EX[id];
+  const r = S.rx[id], e = EX[id], both = gabOn() && r.on && fpIds().indexOf(id) !== -1;
   return '<div class="rxrow"><input type="checkbox" class="sw" data-chg="rx-on" data-id="' + id + '" aria-label="Pakai ' + esc(e.n) + '"' + (r.on ? ' checked' : '') + '>' +
-    '<span class="thumb">' + thumbSVG(id).replace('role="img"', 'aria-hidden="true"') + '</span><span><b>' + esc(e.n) + (e.custom ? ' <span class="fisio-tag">Fisio</span>' : '') + '</b><small>' + doseList(id, r).map(x => x[0]).join(', ') + '</small>' +
+    '<span class="thumb">' + thumbSVG(id).replace('role="img"', 'aria-hidden="true"') + '</span><span><b>' + esc(e.n) + (e.custom ? ' <span class="fisio-tag">Fisio</span>' : '') + '</b><small>' + doseList(id, r).map(x => x[0]).join(', ') + '</small>' + (both ? '<small class="rx-both">Digabung: pakai angka program fisio</small>' : '') +
     '<small class="src">' + (e.deep ? 'Tanya fisio dulu · ' : '') + esc(e.custom ? 'Dari fisio' + (e.by ? ' ' + e.by : '') : e.src) + '</small></span>' +
     '<button type="button" class="edit-btn" data-act="rx-edit" data-id="' + id + '" aria-label="Ubah ' + esc(e.n) + '">' + ic('edit') + '</button></div>';
 }
@@ -6769,14 +6911,15 @@ function rxListHTML() {
 function cxListHTML() {
   const list = S.custom.filter(c => !c.del);
   let h = '<p class="small muted">Fisio kasih gerakan yang belum ada? Tambahkan di sini, langsung bisa dipakai. Pilih animasi yang paling mirip. Animasi khususnya bisa dibuat di versi berikutnya.</p>';
-  if (list.length) h += '<div class="cx-list">' + list.map(c => '<div class="rxrow cx"><span class="thumb">' + thumbSVG(c.id).replace('role="img"', 'aria-hidden="true"') + '</span><span><b>' + esc(c.n) + '</b><small>Animasi mirip: ' + esc(EX[c.base].n) + '</small><small>' + esc(POS_N[c.pos]) + (c.by ? ' · ' + esc(c.by) : '') + ' · ' + fmtD(new Date(c.at)) + '</small></span>' +
+  if (list.length) h += '<div class="cx-list">' + list.map(c => '<div class="rxrow cx"><span class="thumb">' + thumbSVG(c.id).replace('role="img"', 'aria-hidden="true"') + '</span><span><b>' + esc(c.n) + '</b><small>Animasi mirip: ' + esc(EX[c.base].n) + '</small><small>' + esc(POS_N[c.pos]) + (c.by ? ' · ' + esc(c.by) : '') + ' · ' + fmtD(new Date(c.at)) + '</small><small>Masuk ke: ' + (fpItem(c.id) ? 'program fisio' : 'latihan harian') + '</small></span>' +
     '<button type="button" class="edit-btn" data-act="cx-edit" data-id="' + c.id + '" aria-label="Ubah ' + esc(c.n) + '">' + ic('edit') + '</button></div>').join('') + '</div>';
   return h + '<div class="btn-row"><button type="button" class="btn btn-soft" data-act="cx-edit" data-id="">' + ic('plus') + 'Tambah gerakan dari fisio</button></div>';
 }
-function openCx(id) {
-  const c = S.custom.find(x => x.id === id && !x.del);
-  UI.cx = c ? { id: c.id, n: c.n, pos: c.pos, base: c.base, type: c.type, sets: c.d.sets, reps: c.d.reps, hold: c.d.hold, min: c.d.min, steps: [0, 1, 2].map(i => c.steps[i] || ''), by: c.by, at: c.at }
+function openCx(id, to) {
+  const c = S.custom.find(x => x.id === id && !x.del), f = c && fpItem(c.id), d = c && (f ? Object.assign({}, c.d, f) : c.d);
+  UI.cx = c ? { id: c.id, n: c.n, pos: c.pos, base: c.base, type: c.type, sets: d.sets, reps: d.reps, hold: d.hold, min: d.min, steps: [0, 1, 2].map(i => c.steps[i] || ''), by: c.by, at: c.at }
     : { id: '', n: '', pos: 'stand', base: '', type: 'reps', sets: 3, reps: 10, hold: 5, min: 5, steps: ['', '', ''], by: S.profile.fisioName || '', at: Date.now() };
+  UI.cx.to = f || (!c && to === 'fp') ? 'fp' : 'rx'; UI.cx.from = to === 'fp' ? 'fp' : 'fisio';
   renderCx();
 }
 function cxGrab() {
@@ -6803,6 +6946,7 @@ function renderCx() {
     h += '<div class="field"><span class="lab" id="lab-cxt">Jenis</span><div class="seg" role="group" aria-labelledby="lab-cxt"><button type="button" data-act="cx-type" data-v="reps" aria-pressed="' + (c.type !== 'hold') + '">Hitungan</button><button type="button" data-act="cx-type" data-v="hold" aria-pressed="' + (c.type === 'hold') + '">Tahan lama</button></div></div>';
     h += '<div class="cx-nums">' + numField('cx-sets', 'Set', c.sets, 1, 6) + (c.type !== 'hold' ? numField('cx-reps', 'Repetisi', c.reps, 1, 30) : '') + numField('cx-hold', 'Tahan (detik)', c.hold, 0, 120) + '</div>';
   }
+  h += '<div class="field"><span class="lab" id="lab-cxto">Masuk ke</span><div class="seg" role="group" aria-labelledby="lab-cxto"><button type="button" data-act="cx-to" data-v="fp" aria-pressed="' + (c.to === 'fp') + '">Program fisio</button><button type="button" data-act="cx-to" data-v="rx" aria-pressed="' + (c.to !== 'fp') + '">Latihan harian</button></div></div>';
   h += '<div class="field"><span class="lab">Cara singkat (boleh kosong)</span>' + [0, 1, 2].map(i => '<input id="cxS' + i + '" class="inp cx-step" maxlength="70" value="' + esc(c.steps[i]) + '" placeholder="Langkah ' + (i + 1) + '" aria-label="Langkah ' + (i + 1) + '">').join('') + '</div>';
   h += '<div class="cx-nums"><div class="field"><label for="cxBy">Dari fisio</label><input id="cxBy" class="inp" maxlength="40" value="' + esc(c.by) + '" placeholder="Nama fisio"></div><div class="field"><label for="cxAt">Tanggal</label><input id="cxAt" class="inp" type="date" value="' + dkey(new Date(c.at)) + '"></div></div>';
   h += '<div class="stack" style="margin-top:14px"><button type="button" class="btn btn-main btn-block" data-act="cx-save">' + ic('check') + 'Simpan dan pakai</button>' + (c.id ? '<button type="button" class="btn btn-line btn-block" data-act="cx-del" style="color:var(--stop)">' + ic('trash') + 'Hapus gerakan ini</button>' : '') + '</div>';
@@ -6817,6 +6961,7 @@ function cxSave() {
   if (!n) { toast('Isi nama gerakan dulu'); return; }
   if (BASE_IDS.indexOf(c.base) === -1) { toast('Pilih animasi yang paling mirip'); return; }
   let id = c.id;
+  if (c.to === 'fp' && !(id && fpItem(id)) && S.fp.items.length >= FP_MAX) { toast('Program fisio penuh, maksimal ' + FP_MAX + ' gerakan'); return; }
   if (!id) {
     if (S.custom.filter(x => !x.del).length >= 12) { toast('Maksimal 12 gerakan dari fisio'); return; }
     if (S.custom.length >= 20) S.custom = S.custom.filter(x => !x.del || S.sessions.some(s => s.items.some(i => i.id === x.id)));
@@ -6830,14 +6975,18 @@ function cxSave() {
   if (i === -1) S.custom.push(rec); else S.custom[i] = rec;
   regCustom(S.custom);
   const e = EX[id], old = S.rx[id] || {};
-  S.rx[id] = Object.assign({ on: true, side: e.bi ? 'B' : 'L', load: 0, range: 'full', pillow: false, note: '' }, e.d, { on: true, side: e.bi ? 'B' : (old.side === 'LR' ? 'LR' : 'L'), note: old.note || '' });
-  addLog('Ortu', 'Gerakan dari fisio ' + (i === -1 ? 'ditambah' : 'diubah') + ': ' + n + ' (animasi mirip ' + b.n + ')');
+  S.rx[id] = Object.assign({ on: true, side: e.bi ? 'B' : 'L', load: 0, range: 'full', pillow: false, note: '' }, e.d, { on: c.to !== 'fp', side: e.bi ? 'B' : (old.side === 'LR' ? 'LR' : 'L'), note: old.note || '' });
+  const fi = S.fp.items.findIndex(x => x.id === id), fo = S.fp.items[fi];
+  if (c.to === 'fp') { const it = fpClean({ id: id, on: fo ? fo.on : true, sets: rec.d.sets, reps: rec.d.reps, hold: rec.d.hold, min: rec.d.min, side: fo ? fo.side : 'L' }); if (fo) S.fp.items[fi] = it; else S.fp.items.push(it); }
+  else if (fo) S.fp.items.splice(fi, 1);
+  addLog('Ortu', 'Gerakan dari fisio ' + (i === -1 ? 'ditambah' : 'diubah') + ': ' + n + ' (animasi mirip ' + b.n + '), masuk ke ' + (c.to === 'fp' ? 'program fisio' : 'latihan harian'));
   S.rxSrc = { by: 'Fisio', at: Date.now() };
-  save(); toast('Gerakan disimpan dan langsung dipakai'); renderOrtu('fisio'); renderView(VIEW);
+  FRAME_CACHE.clear(); save(); toast('Gerakan disimpan dan langsung dipakai'); renderOrtu(c.to === 'fp' ? 'fp' : 'fisio'); renderView(VIEW);
 }
 function cxDelete() {
   const c = S.custom.find(x => UI.cx && x.id === UI.cx.id); if (!c) return;
   c.del = true; if (S.rx[c.id]) S.rx[c.id].on = false;
+  S.fp.items = S.fp.items.filter(x => x.id !== c.id);
   regCustom(S.custom); addLog('Ortu', 'Gerakan dari fisio dihapus: ' + c.n);
   save(); toast('Gerakan dihapus. Riwayatnya tetap ada'); renderOrtu('fisio'); renderView(VIEW);
 }
@@ -7005,14 +7154,16 @@ function restoreOk() {
 function resetAll() {
   const keepPin = S.settings.pin;
   S = DEF(); S.onboarded = true; S.settings.pin = keepPin; FRAME_CACHE.clear();
+  try { localStorage.removeItem(KEY_SAFE); } catch (e) { /* ignore */ }
   save(); applyTheme(); toast('Semua data latihan dihapus'); closeSheet(); renderView(VIEW);
 }
 /* ---------- the physio's home programme: own dose and frequency (does not change the other prescription) ---------- */
-const FP_LIM = { sets: [1, 6], reps: [1, 30], hold: [0, 60] };
-function fpDose(x) { const e = EX[x.id] || {}; return x.sets + ' set × ' + x.reps + (x.hold ? ', tahan ' + x.hold + ' dtk' : '') + (e.bi ? ', dua kaki' : (x.side === 'LR' ? ', kiri lalu kanan' : ', kaki kiri')); }
+const FP_LIM = { sets: [1, 6], reps: [1, 30], hold: [0, 120], min: [1, 40] };
+function fpDose(x) { const e = EX[x.id] || {}; return (e.type === 'time' ? x.min + ' menit' : (e.type === 'hold' ? x.sets + ' kali, tahan ' + x.hold + ' dtk' : x.sets + ' set × ' + x.reps + (x.hold ? ', tahan ' + x.hold + ' dtk' : ''))) + (e.bi ? ', dua kaki' : (x.side === 'LR' ? ', kiri lalu kanan' : ', kaki kiri')); }
 function fpOrtuHTML() {
   const f = S.fp, ids = fpIds();
-  let h = '<p class="small muted">Program rumah dari fisio (MedBridge), ditambahkan ' + fmtD(new Date(f.at)) + '. Tiap gerakan punya animasi dan suara pemandu sendiri. Angka di sini khusus program fisio, resep lain tidak berubah.</p>';
+  let h = '<p class="small muted">Program rumah dari fisio (MedBridge), ditambahkan ' + fmtD(new Date(f.at)) + '. Angka di sini khusus program fisio, resep lain tidak berubah.</p>';
+  h += segRow('fp-gab', 'Tampil di layar anak', [['off', 'Terpisah'], ['on', 'Digabung']], f.gab ? 'on' : 'off') + gabInfoHTML();
   h += '<label class="pz-ask"><input type="checkbox" data-chg="fp-all"' + (f.on ? ' checked' : '') + '><span>Tampilkan program fisio di layar anak</span></label>';
   h += '<div class="field"><label for="fpPer">Berapa kali sehari</label><select id="fpPer" class="inp" data-chg="fp-per">' + [1, 2, 3].map(k => '<option value="' + k + '"' + (f.per === k ? ' selected' : '') + '>' + k + 'x sehari' + (k === 2 ? ' (pagi dan sore)' : '') + '</option>').join('') + '</select></div>';
   h += f.items.map(x => {
@@ -7021,40 +7172,82 @@ function fpOrtuHTML() {
       '<span class="thumb">' + thumbSVG(x.id).replace('role="img"', 'aria-hidden="true"') + '</span><span><b>' + esc(e.n) + '</b><small>' + esc(fpDose(x)) + '</small><small class="src">' + esc(e.fis || '') + '</small></span>' +
       '<button type="button" class="edit-btn" data-act="fp-edit" data-id="' + x.id + '" aria-label="Ubah ' + esc(e.n) + '">' + ic('edit') + '</button></div>';
   }).join('');
+  h += '<div class="btn-row"><button type="button" class="btn btn-soft" data-act="fp-add">' + ic('plus') + 'Tambah gerakan fisio</button></div>';
   return h + '<p class="small muted" style="margin-top:8px">Sekali latihan: ' + ids.length + ' gerakan, sekitar ' + estMinutes(ids, 'fisio') + ' menit.</p>';
+}
+// what "terpisah" and "digabung" mean for this child's own lists
+function gabInfoHTML() {
+  const F = fpIds(), A = activeIds(), D = A.filter(id => F.indexOf(id) === -1), L = D.filter(id => EX[id].light), two = A.filter(id => F.indexOf(id) !== -1);
+  if (!S.fp.gab) return '<p class="small" style="margin-top:8px">Sekarang ada dua: kartu program fisio dan misi harian, masing-masing dengan tombol mulai sendiri.' + (two.length ? ' Gerakan yang ada di keduanya (' + esc(two.map(id => EX[id].n).join(', ')) + ') dikerjakan dua kali.' : '') + '</p>';
+  if (!F.length) return '<p class="small" style="margin-top:8px">Belum ada gerakan fisio yang dipakai, jadi yang tampil hanya misi harian.</p>';
+  const row = (t, ids, w) => '<li><b>' + t + '</b><span>' + F.length + ' fisio + ' + ids.length + ' ' + w + '</span><i>' + estMinutes(F.concat(ids), 'gabung') + ' menit</i></li>';
+  return '<ul class="gab-sum">' + row('Hari latihan', D, 'harian') + row('Hari santai', L, 'ringan') + (S.fp.per > 1 ? '<li><b>Ulangan ' + fpSlots(S.fp.per).slice(1).join(' dan ').toLowerCase() + '</b><span>' + F.length + ' fisio saja</span><i>' + estMinutes(F, 'fisio') + ' menit</i></li>' : '') + '</ul>' +
+    (two.length ? '<p class="small">Ada di dua daftar: <b>' + esc(two.map(id => EX[id].n).join(', ')) + '</b>. Cukup sekali, pakai angka fisio.</p>' : '') +
+    '<p class="small muted">Kepanjangan? Matikan sebagian gerakan harian di Resep latihan. Tanya fisio mana yang boleh dilewati.</p>';
+}
+/* add an exercise to the programme: pick it, then fill in the physio's numbers */
+function openFpAdd() {
+  const full = S.fp.items.length >= FP_MAX;
+  let h = sheetBar('Tambah ke program fisio', 'fp-back');
+  if (full) { openSheet(h + '<p class="lead">Program fisio sudah ' + FP_MAX + ' gerakan. Keluarkan satu dulu lewat tombol pensil.</p>'); return; }
+  h += '<p class="small muted">Pilih gerakan yang diminta fisio, lalu isi angkanya.</p>';
+  POS.forEach(g => {
+    const ids = ORDER.filter(id => EX[id] && !EX[id].del && S.rx[id] && EX[id].pos === g[0] && !fpItem(id));
+    if (ids.length) h += '<h4 class="rx-grp">' + g[1] + '</h4><div class="cx-bases">' + ids.map(id => '<button type="button" data-act="fp-pick" data-id="' + id + '"><span class="thumb">' + thumbSVG(id).replace('role="img"', 'aria-hidden="true"') + '</span><small>' + esc(EX[id].n) + '</small></button>').join('') + '</div>';
+  });
+  h += '<h4 class="rx-grp">Tidak ada di daftar?</h4><div class="btn-row"><button type="button" class="btn btn-soft" data-act="cx-new-fp">' + ic('plus') + 'Buat gerakan baru dari fisio</button></div>';
+  openSheet(h, true);
+}
+function fpPick(id) {
+  if (!EX[id] || EX[id].del || !S.rx[id] || fpItem(id)) return;
+  UI.fpEd = Object.assign(fpClean(fpDefaults().items.find(x => x.id === id) || Object.assign({}, S.rx[id], { id: id })), { on: true, add: true }); renderFpEdit();
+}
+function fpDel() {
+  const x = UI.fpEd && fpItem(UI.fpEd.id); if (!x) return;
+  S.fp.items = S.fp.items.filter(i => i.id !== x.id);
+  addLog('Ortu', 'Program fisio: ' + EX[x.id].n + ' dikeluarkan (' + fpDose(x) + ')');
+  save(); toast(EX[x.id].n + ' dikeluarkan'); renderOrtu('fp'); renderView(VIEW);
 }
 function openFpEdit(id) { const x = fpItem(id); if (!x) return; UI.fpEd = Object.assign({}, x); renderFpEdit(); }
 function renderFpEdit() {
   const x = UI.fpEd, e = EX[x.id];
-  const stp = (k, lab) => '<div class="field"><span class="lab" id="lab-fp-' + k + '">' + lab + '</span><div class="stp">' +
-    '<button type="button" data-act="fp-step" data-k="' + k + '" data-d="-1" aria-label="Kurangi ' + lab + '">' + ic('minus') + '</button>' +
+  const stp = (k, lab, d) => '<div class="field"><span class="lab" id="lab-fp-' + k + '">' + lab + '</span><div class="stp">' +
+    '<button type="button" data-act="fp-step" data-k="' + k + '" data-d="-' + (d || 1) + '" aria-label="Kurangi ' + lab + '">' + ic('minus') + '</button>' +
     '<input data-chg="fp-val" data-k="' + k + '" inputmode="numeric" value="' + x[k] + '" aria-labelledby="lab-fp-' + k + '">' +
-    '<button type="button" data-act="fp-step" data-k="' + k + '" data-d="1" aria-label="Tambah ' + lab + '">' + ic('plus') + '</button></div></div>';
-  let h = sheetBar(e.n, 'fp-back') + '<div class="stage two" style="max-width:380px;margin:0 auto">' + dualSVG(x.id, S.rx[x.id], 1, 0.3, { expr: 'happy' }) + '</div>';
+    '<button type="button" data-act="fp-step" data-k="' + k + '" data-d="' + (d || 1) + '" aria-label="Tambah ' + lab + '">' + ic('plus') + '</button></div></div>';
+  let h = sheetBar(e.n, x.add ? 'fp-add' : 'fp-back') + '<div class="stage two" style="max-width:380px;margin:0 auto">' + dualSVG(x.id, S.rx[x.id], 1, 0.3, { expr: 'happy' }) + '</div>';
   if (e.fis) h += '<p class="small muted center">Nama di program fisio: ' + esc(e.fis) + '</p>';
-  h += stp('sets', 'Set') + stp('reps', 'Repetisi per set') + stp('hold', 'Tahan (detik)');
+  h += e.type === 'time' ? stp('min', 'Menit') : (e.type === 'hold' ? stp('sets', 'Berapa kali') + stp('hold', 'Tahan (detik)', 5) : stp('sets', 'Set') + stp('reps', 'Repetisi per set') + stp('hold', 'Tahan (detik)'));
   if (!e.bi) h += '<div class="field"><span class="lab" id="lab-fp-side">Kaki</span><div class="seg" role="group" aria-labelledby="lab-fp-side">' + [['L', 'Kiri saja'], ['LR', 'Kiri lalu kanan']].map(o => '<button type="button" data-act="fp-side" data-v="' + o[0] + '" aria-pressed="' + (x.side === o[0]) + '">' + o[1] + '</button>').join('') + '</div></div>';
-  h += '<div class="btn-row"><button type="button" class="btn btn-main" data-act="fp-save">' + ic('check') + 'Simpan</button><button type="button" class="btn btn-line" data-act="fp-back">Batal</button></div>';
+  h += '<div class="btn-row"><button type="button" class="btn btn-main" data-act="fp-save">' + ic(x.add ? 'plus' : 'check') + (x.add ? 'Tambahkan' : 'Simpan') + '</button><button type="button" class="btn btn-line" data-act="' + (x.add ? 'fp-add' : 'fp-back') + '">Batal</button></div>';
+  if (!x.add) h += '<p class="center" style="margin-top:6px"><button type="button" class="link" data-act="fp-del">Keluarkan dari program fisio</button></p>';
   openSheet(h);
 }
 function fpStep(b) {
   const k = b.dataset.k, x = UI.fpEd; if (!x || !FP_LIM[k]) return;
-  x[k] = clamp(Math.round(Number(x[k]) + Number(b.dataset.d)), FP_LIM[k][0], FP_LIM[k][1]);
+  Object.assign(x, fpClean(Object.assign({}, x, { [k]: clamp(Math.round(Number(x[k]) + Number(b.dataset.d)), FP_LIM[k][0], FP_LIM[k][1]) })));
   renderFpEdit(); const nb = $('[data-act="fp-step"][data-k="' + k + '"][data-d="' + b.dataset.d + '"]'); if (nb) nb.focus();
 }
 function fpVal(inp) {
   const k = inp.dataset.k, x = UI.fpEd, v = Math.round(Number(String(inp.value).replace(',', '.')));
   if (!x || !FP_LIM[k]) return;
   if (!isFinite(v)) { inp.value = x[k]; return; }
-  x[k] = clamp(v, FP_LIM[k][0], FP_LIM[k][1]); inp.value = x[k];
+  Object.assign(x, fpClean(Object.assign({}, x, { [k]: clamp(v, FP_LIM[k][0], FP_LIM[k][1]) }))); inp.value = x[k];
 }
 function fpSave() {
-  const x = UI.fpEd, old = x && fpItem(x.id); if (!old) return;
-  const NM = { sets: 'set', reps: 'repetisi', hold: 'tahan', side: 'kaki' }, ch = [];
+  const x = UI.fpEd, old = x && fpItem(x.id);
+  if (x && x.add) {
+    if (old || S.fp.items.length >= FP_MAX) { renderOrtu('fp'); return; }
+    const it = fpClean(x); S.fp.items.push(it);
+    addLog('Ortu', 'Program fisio ditambah: ' + EX[it.id].n + ' (' + fpDose(it) + ')');
+    save(); toast(EX[it.id].n + ' masuk program fisio'); renderOrtu('fp'); renderView(VIEW); return;
+  }
+  if (!old) return;
+  const NM = { sets: 'set', reps: 'repetisi', hold: 'tahan', min: 'menit', side: 'kaki' }, ch = [];
   x.side = EX[x.id].bi ? 'B' : (x.side === 'LR' ? 'LR' : 'L');
   const SV = { L: 'kiri', LR: 'kiri lalu kanan', B: 'dua kaki' }, V = (k, v) => (k === 'side' ? SV[v] || v : v);
-  ['sets', 'reps', 'hold', 'side'].forEach(k => { if (String(old[k]) !== String(x[k])) ch.push(NM[k] + ' ' + V(k, old[k]) + ' → ' + V(k, x[k])); });
-  Object.assign(old, { sets: x.sets, reps: x.reps, hold: x.hold, side: x.side });
+  ['sets', 'reps', 'hold', 'min', 'side'].forEach(k => { if (x[k] !== undefined && String(old[k]) !== String(x[k])) ch.push(NM[k] + ' ' + V(k, old[k]) + ' → ' + V(k, x[k])); });
+  Object.assign(old, fpClean(x));
   if (ch.length) addLog('Ortu', 'Program fisio, ' + EX[x.id].n + ': ' + ch.join(', '));
   save(); toast(ch.length ? 'Program fisio tersimpan' : 'Tidak ada perubahan'); renderOrtu('fp'); renderView(VIEW);
 }
@@ -7091,7 +7284,7 @@ function fpSummary(ss, days, t0) {
   if (!S.fp || !S.fp.on) return null;
   const a = new Date(S.fp.at), from = Math.max(t0, new Date(a.getFullYear(), a.getMonth(), a.getDate()).getTime());
   const nd = Math.max(1, Math.min(days, Math.floor((Date.now() - from) / 864e5) + 1));
-  return { n: ss.filter(s => s.mode === 'fisio' && !s.partial).length, target: S.fp.per * nd, per: S.fp.per };
+  return { n: ss.filter(fpHit).length, target: S.fp.per * nd, per: S.fp.per };
 }
 function fmtMins(sec, est) { return (est ? '±' : '') + (sec >= 60 ? Math.round(sec / 60) + ' menit' : Math.round(sec) + ' detik'); }
 function shakeWord(v) { return v == null ? 'belum ada data' : (v < 0.5 ? 'hampir tidak' : (v < 1.3 ? 'sedikit' : 'masih banyak')); }
@@ -7229,7 +7422,7 @@ function estItemSec(i) {
 }
 function itemSec(i) { return i.sec || estItemSec(i); }
 function exLabel(id) { const e = EX[id]; return e ? (e.fis ? e.fis + ' – ' + e.n : e.n) : 'Gerakan lama'; }
-const MODE_N = { full: 'Misi latihan', easy: 'Misi latihan versi ringan', light: 'Latihan ringan', single: 'Latihan satu gerakan', fisio: 'Program fisio', fone: 'Program fisio, satu gerakan' };
+const MODE_N = { full: 'Misi latihan', easy: 'Misi latihan versi ringan', light: 'Latihan ringan', single: 'Latihan satu gerakan', fisio: 'Program fisio', fone: 'Program fisio, satu gerakan', gabung: 'Fisio + latihan harian', gabungr: 'Fisio + latihan harian versi ringan' };
 function doseDone(i) {
   const e = EX[i.id] || {};
   if (e.type === 'time') return (i.min || 0) + ' menit';
@@ -7242,16 +7435,21 @@ function sessionText(s) {
   const done = s.items.filter(i => !i.skipped), skip = s.items.length - done.length;
   const df = { easy: 0, ok: 0, hard: 0 }; done.forEach(i => { if (i.diff) df[i.diff]++; });
   const sh = done.filter(i => i.shake != null), hm = x => pad2(x.getHours()) + '.' + pad2(x.getMinutes());
-  const nth = s.mode === 'fisio' ? sessionsOn(s.dkey).filter(x => x.mode === 'fisio' && x.at <= s.at).length : 0;
+  const nth = s.mode === 'fisio' ? sessionsOn(s.dkey).filter(x => (x.mode === 'fisio' || x.fp === 1) && x.at <= s.at).length : 0;
   const L = ['🐾 *' + nm + ' selesai latihan!*',
     '📋 ' + (MODE_N[s.mode] || 'Latihan') + (nth ? ' ke-' + nth + ' hari ini' : '') + (FP_MODES[s.mode] ? '' : ', fase ' + s.phase),
     '🗓️ ' + HARI_L[d.getDay()] + ', ' + fmtD(d) + ' ' + d.getFullYear() + ', jam ' + hm(d) + '–' + hm(d2),
     '⏱️ Total ' + s.min + ' menit, ' + done.length + ' gerakan selesai' + (skip ? ', ' + skip + ' dilewati' : ''), '', '*Yang dikerjakan:*'];
-  s.items.forEach((i, k) => L.push((k + 1) + '. ' + exLabel(i.id) + ': ' + (i.skipped ? 'dilewati ⏭️' + (i.setsDone ? ' (sempat ' + i.setsDone + ' set, ' + fmtDur(itemSec(i)) + ')' : '')
-    : doseDone(i) + ', ' + fmtDur(itemSec(i)) + (i.sec ? '' : ' (perkiraan)') + ' ✅')));
+  const gb = !!GB_MODES[s.mode], part = f => s.items.filter(i => !!i.f === f), rows = gb ? part(true).concat(part(false)) : s.items;
+  if (gb) L.pop();
+  rows.forEach((i, k) => {
+    if (gb && (k === 0 || !!i.f !== !!rows[k - 1].f)) { if (k) L.push(''); L.push(i.f ? '*Dari fisio:*' : '*Latihan harian:*'); }
+    L.push((k + 1) + '. ' + exLabel(i.id) + ': ' + (i.skipped ? 'dilewati ⏭️' + (i.setsDone ? ' (sempat ' + i.setsDone + ' set, ' + fmtDur(itemSec(i)) + ')' : '')
+    : doseDone(i) + ', ' + fmtDur(itemSec(i)) + (i.sec ? '' : ' (perkiraan)') + ' ✅'));
+  });
   L.push('', '😺 Sakit paling tinggi: ' + (s.pain == null ? '-' : s.pain + '/10'), '💪 Rasanya: ' + df.easy + ' gampang, ' + df.ok + ' pas, ' + df.hard + ' berat');
   if (sh.length) L.push('🫨 Gemetar: ' + shakeWord(sh.reduce((a, i) => a + i.shake, 0) / sh.length));
-  if (s.mode === 'fisio' && S.fp) L.push('🎯 Program fisio hari ini: ' + fpDone(s.dkey) + ' dari ' + S.fp.per + ' kali');
+  if ((s.mode === 'fisio' || gb) && S.fp) L.push('🎯 Program fisio hari ini: ' + fpDone(s.dkey) + ' dari ' + S.fp.per + ' kali');
   L.push('— dikirim dari app Kiki Kuat');
   return L.join('\n');
 }
@@ -7374,6 +7572,14 @@ const ACT = {
   'fp-step': b => fpStep(b),
   'fp-side': b => { if (UI.fpEd) { UI.fpEd.side = b.dataset.v === 'LR' ? 'LR' : 'L'; renderFpEdit(); } },
   'fp-save': () => fpSave(),
+  'fp-gab': b => { const on = b.dataset.v === 'on'; if (S.fp.gab === on) return; S.fp.gab = on; addLog('Ortu', on ? 'Program fisio digabung dengan latihan harian' : 'Program fisio dan latihan harian dipisah'); save(); toast(on ? 'Fisio dan harian jadi satu misi' : 'Fisio dan harian terpisah lagi'); renderOrtu('fp'); renderView(VIEW); },
+  'fp-add': () => openFpAdd(),
+  'fp-pick': b => fpPick(b.dataset.id),
+  'fp-del': () => fpDel(),
+  'gab-start': b => startGab(b.dataset.v),
+  'pl-mid': b => midGo(b.dataset.v === 'later'),
+  'cx-new-fp': () => openCx('', 'fp'),
+  'cx-to': b => { cxGrab(); UI.cx.to = b.dataset.v === 'fp' ? 'fp' : 'rx'; renderCx(); },
   'fp-back': () => renderOrtu('fp'),
   'set-guide': b => { S.settings.guide = b.dataset.v === 'off' ? 'off' : 'on'; save(); renderOrtu('sound'); },
   'phase-info': () => openPhaseInfo(),
@@ -7423,7 +7629,7 @@ const ACT = {
   'cx-save': () => cxSave(),
   'cx-del': () => { cxGrab(); confirmSheet('Hapus gerakan ini?', 'Gerakan tidak dipakai lagi. Riwayat latihannya tetap tersimpan.', 'cx-del-ok', 'Hapus', true); },
   'cx-del-ok': () => cxDelete(),
-  'cx-back': () => renderOrtu('fisio'),
+  'cx-back': () => { if (UI.cx && UI.cx.from === 'fp') openFpAdd(); else renderOrtu('fisio'); },
   'rx-step': b => rxStep(b),
   'rx-seg': b => rxSeg(b),
   'rx-save': () => rxSave(),
@@ -7584,7 +7790,7 @@ function init() {
     openExInfo: openExInfo, figSVG: figSVG, stageSVG: stageSVG, thumbSVG: thumbSVG, EX: EX, ORDER: ORDER, PL: PL, reportPNG: reportPNG, reportData: reportData,
     reportSVG: reportSVG, migrate: migrate, DEF: DEF, dkey: dkey, addDays: addDays, closeSheet: closeSheet, catSVG: catSVG, heroSVG: heroSVG, UI: UI, checkBadges: checkBadges,
     dualSVG: dualSVG, dualLayout: dualLayout, dualFig: dualFig, V2: V2, fig2SVG: fig2SVG, footMapSVG: footMapSVG, toolsOf: toolsOf, toolsText: toolsText, toolsHTML: toolsHTML, plStage: plStage,
-    fpIds: fpIds, fpDone: fpDone, fpItem: fpItem, startFp: startFp, sessionText: sessionText, reportText: reportText, hearGuide: hearGuide, openFpEdit: openFpEdit, fpSave: fpSave, fpCardHTML: fpCardHTML, effRx: effRx, estMinutes: estMinutes, VOX_DUR: VOX_DUR, guideKey: guideKey,
+    gabOn: gabOn, gabPlan: gabPlan, startGab: startGab, usesFp: usesFp, fpHit: fpHit, fpLeftIds: fpLeftIds, fpClose: fpClose, openFpAdd: openFpAdd, fpPick: fpPick, fpDel: fpDel, midGo: midGo, pendingSugg: pendingSugg, doneToday: doneToday, fpIds: fpIds, fpDone: fpDone, fpItem: fpItem, startFp: startFp, sessionText: sessionText, reportText: reportText, hearGuide: hearGuide, openFpEdit: openFpEdit, fpSave: fpSave, fpCardHTML: fpCardHTML, effRx: effRx, estMinutes: estMinutes, VOX_DUR: VOX_DUR, guideKey: guideKey,
     openGold: openGold, goldPick: goldPick, regCustom: regCustom, openCx: openCx, cxSave: cxSave, cxDelete: cxDelete, rxListHTML: rxListHTML, activeIds: activeIds, BASE_IDS: BASE_IDS, POS: POS, defaultRx: defaultRx, buildSteps: buildSteps
   };
 }
